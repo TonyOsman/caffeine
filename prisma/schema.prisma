@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NoteStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Note {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  excerpt     String      @default("")
+  contentMd   String      @map("content_md")
+  status      NoteStatus  @default(DRAFT)
+  publishedAt DateTime?   @map("published_at")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  sourceLinks Link[]      @relation("SourceLinks")
+  targetLinks Link[]      @relation("TargetLinks")
+  tags        NoteTag[]
+  revisions   Revision[]
+
+  @@index([status, publishedAt])
+  @@map("notes")
+}
+
+model Link {
+  id           String   @id @default(cuid())
+  sourceNoteId String   @map("source_note_id")
+  targetNoteId String   @map("target_note_id")
+  anchorText   String   @default("") @map("anchor_text")
+  linkType     String   @default("wiki") @map("link_type")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  sourceNote Note @relation("SourceLinks", fields: [sourceNoteId], references: [id], onDelete: Cascade)
+  targetNote Note @relation("TargetLinks", fields: [targetNoteId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceNoteId, targetNoteId, linkType])
+  @@index([targetNoteId])
+  @@map("links")
+}
+
+model Tag {
+  id        String    @id @default(cuid())
+  label     String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  notes NoteTag[]
+
+  @@map("tags")
+}
+
+model NoteTag {
+  noteId String @map("note_id")
+  tagId  String @map("tag_id")
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@map("note_tags")
+}
+
+model Revision {
+  id        String   @id @default(cuid())
+  noteId    String   @map("note_id")
+  title     String
+  excerpt   String
+  contentMd String   @map("content_md")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, createdAt])
+  @@map("revisions")
+}
